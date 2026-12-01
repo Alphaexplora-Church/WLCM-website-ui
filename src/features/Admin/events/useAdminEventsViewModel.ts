@@ -96,7 +96,8 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
     const [search, setSearch] = useState('');
 
     const [page, setPage] = useState(1);
-    const limit = 10;
+    const eventsLimit = 9;
+    const announcementsLimit = 10;
 
     const [showModal, setShowModal] = useState(false);
     const [editTarget, setEditTarget] = useState<ContentItem | null>(null);
@@ -128,8 +129,8 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
         setError(null);
         try {
             const [eventsResult, announcementsResult, statsResult] = await Promise.all([
-                AdminEventsService.fetchEvents(currentPage, limit),
-                AdminEventsService.fetchAnnouncements(currentPage, limit),
+                AdminEventsService.fetchEvents(currentPage, eventsLimit),
+                AdminEventsService.fetchAnnouncements(currentPage, announcementsLimit),
                 AdminEventsService.fetchStats(),
             ]);
             setEvents(eventsResult.items);
@@ -171,12 +172,13 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
     const searchedEvents = events.filter(e =>
         e.title.toLowerCase().includes(q) ||
         (e.location ?? '').toLowerCase().includes(q) ||
-        (e.category_content ?? '').toLowerCase().includes(q)
+        (e.category_content ?? '').toLowerCase().includes(q) ||
+        (e.description ?? '').toLowerCase().includes(q)
     );
 
     const filteredEvents = searchedEvents.filter(e => {
         if (statusFilter === 'all') return true;
-        const statusVal = (e as any).status ?? '';
+        const statusVal = e.status ?? '';
         if (statusFilter === 'active') return statusVal === 'active';
         if (statusFilter === 'completed') return statusVal === 'completed';
         return true;
@@ -190,7 +192,7 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
 
     const filteredAnnouncements = searchedAnnouncements.filter(a => {
         if (statusFilter === 'all') return true;
-        const statusVal = (a as any).status ?? '';
+        const statusVal = a.status ?? '';
         if (statusFilter === 'active') return statusVal === 'active';
         if (statusFilter === 'completed') return statusVal !== 'active';
         return true;
@@ -234,15 +236,19 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
+        const deletedTitle = deleteTarget.title;
         try {
             await AdminEventsService.deleteEvent(deleteTarget.id);
-            if (activeTab === 'announcement') {
-                setAnnouncements(prev => prev.filter(a => a.id !== deleteTarget.id));
-            } else {
-                setEvents(prev => prev.filter(e => e.id !== deleteTarget.id));
-            }
-            showToast(`"${deleteTarget.title}" deleted.`);
+            showToast(`"${deletedTitle}" deleted.`);
             closeDeleteModal();
+            const remainingOnPage = activeTab === 'announcement'
+                ? announcements.length - 1
+                : events.length - 1;
+            if (remainingOnPage <= 0 && page > 1) {
+                setPage(p => Math.max(1, p - 1));
+            } else {
+                await loadAll(page);
+            }
         } catch {
             showToast('Failed to delete.', 'error');
         }
@@ -278,7 +284,7 @@ export function useAdminEventsViewModel(): AdminEventsViewModel {
         nextPage: () => setPage(p => p + 1),
         prevPage: () => setPage(p => Math.max(1, p - 1)),
         hasMore: activeTab === 'event'
-            ? page * limit < eventsTotal
-            : page * limit < announcementsTotal,
+            ? page * eventsLimit < eventsTotal
+            : page * announcementsLimit < announcementsTotal,
     };
 }

@@ -28,8 +28,9 @@ export interface EventOccurrence {
 export interface ChurchEvent {
   id: number;
   type_content: string;
+  status?: 'active' | 'completed' | 'archived' | string;
   title: string;
-  category_content: string;
+  category_content?: string;
   description: string;
   location: string;
   start_date: EventDate | null;
@@ -37,6 +38,8 @@ export interface ChurchEvent {
   google_form_url?: string | null;
   recurrence?: EventRecurrence | null;
   next_occurrence?: EventOccurrence | null;
+  created_at?: string;
+  updated_at?: string;
   media: ContentMedia[];
 }
 

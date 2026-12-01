@@ -1,13 +1,17 @@
 // ─── Admin Events: EventModal (View) ────────────────────────────────────────
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EventFormData, RecurrenceFrequencyOption } from './adminEvents.types';
 import { EMPTY_FORM } from './adminEvents.types';
+
+const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 interface EventModalProps {
     open: boolean;
     title: string;
     isAnnouncement?: boolean;
     initial?: EventFormData;
+    existingImageUrl?: string | null;
     onClose: () => void;
     onSave: (data: EventFormData) => Promise<void>;
 }
@@ -128,15 +132,30 @@ function validateGoogleFormUrl(raw: string): { valid: boolean; empty: boolean; m
     }
 }
 
-export function EventModal({ open, title, isAnnouncement, initial, onClose, onSave }: EventModalProps) {
+export function EventModal({ open, title, isAnnouncement, initial, existingImageUrl, onClose, onSave }: EventModalProps) {
     const [form, setForm] = useState<EventFormData>(initial ?? EMPTY_FORM);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const previewBlobUrl = useMemo(
+        () => (form.image ? URL.createObjectURL(form.image) : null),
+        [form.image]
+    );
+
+    useEffect(() => {
+        return () => {
+            if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
+        };
+    }, [previewBlobUrl]);
 
     useEffect(() => {
         setForm(initial ?? EMPTY_FORM);
         setSaveError(null);
         setIsSaving(false);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
     }, [initial, open]);
 
     if (!open) return null;
@@ -209,8 +228,28 @@ export function EventModal({ open, title, isAnnouncement, initial, onClose, onSa
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setForm(prev => ({ ...prev, image: e.target.files![0] }));
+        const selected = e.target.files?.[0];
+        if (!selected) return;
+
+        if (!ALLOWED_IMAGE_MIME.includes(selected.type)) {
+            setSaveError('Only JPEG, PNG, WebP, or GIF images are allowed.');
+            e.target.value = '';
+            return;
+        }
+        if (selected.size > MAX_IMAGE_BYTES) {
+            setSaveError('Image must be 5 MB or smaller.');
+            e.target.value = '';
+            return;
+        }
+
+        setSaveError(null);
+        setForm(prev => ({ ...prev, image: selected }));
+    };
+
+    const clearSelectedImage = () => {
+        setForm(prev => ({ ...prev, image: null }));
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
         }
     };
 
@@ -228,14 +267,17 @@ export function EventModal({ open, title, isAnnouncement, initial, onClose, onSa
         setIsSaving(true);
         try {
             await onSave(form);
-        } catch (err: any) {
-            const raw = err?.message ?? 'An unexpected error occurred.';
+        } catch (err: unknown) {
+            const raw = err instanceof Error ? err.message : 'An unexpected error occurred.';
             let message = raw;
             try {
                 const parsed = JSON.parse(raw.replace(/^Failed to (create|update) event: /, ''));
                 if (parsed?.error) {
                     if (parsed.error.details && Array.isArray(parsed.error.details)) {
-                        message = parsed.error.details.map((d: any) => d.message).join(', ');
+                        message = parsed.error.details
+                            .map((d: { message?: string }) => d.message ?? '')
+                            .filter(Boolean)
+                            .join(', ');
                     } else if (typeof parsed.error.message === 'string') {
                         message = parsed.error.message;
                     } else if (typeof parsed.error === 'string') {
@@ -347,13 +389,23 @@ export function EventModal({ open, title, isAnnouncement, initial, onClose, onSa
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-widest text-midnight-teal mb-1">Image</label>
                                 <input
+                                    ref={fileInputRef}
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
                                     onChange={handleFileChange}
                                     className="w-full border border-gray-200 rounded-lg px-3.5 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-midnight-teal/40 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-midnight-teal/10 file:text-midnight-teal hover:file:bg-midnight-teal/20"
                                 />
                                 {form.image && (
-                                    <p className="mt-1 text-xs text-gray-400 truncate">Selected: {form.image.name}</p>
+                                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-gray-500">
+                                        <span className="truncate">Selected: {form.image.name}</span>
+                                        <button
+                                            type="button"
+                                            onClick={clearSelectedImage}
+                                            className="text-red-500 hover:underline font-semibold shrink-0"
+                                        >
+                                            Clear
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                         </>
@@ -660,15 +712,38 @@ export function EventModal({ open, title, isAnnouncement, initial, onClose, onSa
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-midnight-teal mb-1">Image</label>
+                                    <label className="block text-xs font-bold uppercase tracking-widest text-midnight-teal mb-1">
+                                        Image <span className="text-gray-400 font-normal normal-case">(JPEG, PNG, WebP, GIF · max 5 MB)</span>
+                                    </label>
                                     <input
+                                        ref={fileInputRef}
                                         type="file"
-                                        accept="image/*"
+                                        accept="image/jpeg,image/png,image/webp,image/gif"
                                         onChange={handleFileChange}
                                         className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-midnight-teal/40 file:mr-3 file:py-1 file:px-3.5 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-midnight-teal/10 file:text-midnight-teal hover:file:bg-midnight-teal/20"
                                     />
-                                    {form.image && (
-                                        <p className="mt-1 text-xs text-gray-400 truncate">Selected: {form.image.name}</p>
+                                    {(previewBlobUrl || existingImageUrl) && (
+                                        <div className="mt-2 flex items-center justify-between gap-2.5 rounded-lg border border-gray-200 bg-[#FAFAFA] p-1.5">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <img
+                                                    src={previewBlobUrl ?? existingImageUrl ?? ''}
+                                                    alt="Event preview"
+                                                    className="w-10 h-10 rounded object-contain bg-white border border-gray-200 shrink-0"
+                                                />
+                                                <span className="text-xs text-gray-600 truncate">
+                                                    {form.image ? `Selected: ${form.image.name}` : 'Current uploaded image'}
+                                                </span>
+                                            </div>
+                                            {form.image && (
+                                                <button
+                                                    type="button"
+                                                    onClick={clearSelectedImage}
+                                                    className="px-2 py-1 text-xs font-semibold text-red-500 hover:bg-red-50 rounded transition-colors shrink-0"
+                                                >
+                                                    Clear
+                                                </button>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </div>

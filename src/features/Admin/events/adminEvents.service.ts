@@ -62,14 +62,24 @@ const buildFormData = (data: EventFormData, type: string, isUpdate: boolean = fa
         }
     }
 
-    if (data.image && !isUpdate) {
+    if (data.image) {
         formData.append('image', data.image);
     }
 
     return formData;
 };
 
-const parseTotalFromResponse = <T>(json: any): { items: T[]; total: number } => {
+interface PaginatedApiResponse<T> {
+    data?: T[];
+    total?: number;
+    meta?: {
+        total?: number;
+        pagination?: { total?: number };
+    };
+    pagination?: { total?: number };
+}
+
+const parseTotalFromResponse = <T>(json: PaginatedApiResponse<T>): { items: T[]; total: number } => {
     const items = (json.data ?? []) as T[];
     const total = json.total ?? json.meta?.total ?? json.pagination?.total ?? json.meta?.pagination?.total ?? items.length;
     return { items, total };
@@ -82,6 +92,7 @@ export const AdminEventsService = {
     fetchEvents: async (page: number = 1, limit: number = 10): Promise<{ items: ChurchEvent[]; total: number }> => {
         const response = await fetch(`${API_BASE}/api/contents/admin/events?page=${page}&limit=${limit}`, {
             headers: getAuthHeaders(),
+            cache: 'no-store',
         });
         if (!response.ok) throw new Error('Failed to fetch events');
         const json = await response.json();
@@ -94,6 +105,7 @@ export const AdminEventsService = {
     fetchAnnouncements: async (page: number = 1, limit: number = 10): Promise<{ items: Announcement[]; total: number }> => {
         const response = await fetch(`${API_BASE}/api/contents/admin/announcements?page=${page}&limit=${limit}`, {
             headers: getAuthHeaders(),
+            cache: 'no-store',
         });
         if (!response.ok) throw new Error('Failed to fetch announcements');
         const json = await response.json();
@@ -128,6 +140,11 @@ export const AdminEventsService = {
         });
         if (!response.ok) {
             const errorBody = await response.text();
+            if (data.image && /Unexpected field/i.test(errorBody)) {
+                throw new Error(
+                    'Adding or replacing an image on an existing event is not supported by the backend yet (PATCH /api/contents/admin/:id rejects file uploads). Clear the selected image to save text changes, or create a new event with the image.'
+                );
+            }
             throw new Error(`Failed to update event: ${errorBody}`);
         }
     },
@@ -153,6 +170,7 @@ export const AdminEventsService = {
     }> => {
         const response = await fetch(`${API_BASE}/api/contents/admin/stats`, {
             headers: getAuthHeaders(),
+            cache: 'no-store',
         });
         if (!response.ok) throw new Error('Failed to fetch stats');
         const json = await response.json();

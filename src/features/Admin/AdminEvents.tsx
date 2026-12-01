@@ -1,12 +1,27 @@
 // ─── Admin Events: View ──────────────────────────────────────────────────────
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    Calendar,
+    ChevronLeft,
+    ChevronRight,
+    Clock,
+    Image as ImageIcon,
+    MapPin,
+    MoreVertical,
+    Pencil,
+    Repeat,
+    Search,
+    Trash2,
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar';
 import AdminHeader from '../../components/AdminHeader';
+import type { Announcement, ChurchEvent, ContentMedia, EventDate } from '../Experience/events/events.types';
 import { useAdminEventsViewModel } from './events/useAdminEventsViewModel';
 import type { StatusFilter } from './events/useAdminEventsViewModel';
 import { EventModal } from './events/EventModal';
 import { ConfirmDeleteModal } from './events/ConfirmDeleteModal';
 
-const FALLBACK_IMAGE =
+const ANNOUNCEMENT_FALLBACK_IMAGE =
     'https://images.unsplash.com/photo-1438232992991-995b7058bbb3?q=80&w=400&auto=format&fit=crop';
 
 // ─── Date formatting helpers ──────────────────────────────────────────────────
@@ -18,10 +33,12 @@ const FALLBACK_IMAGE =
  *   - null / undefined
  * Returns { dateStr, timeStr } or null.
  */
-function normaliseDateValue(value: any): { dateStr: string; timeStr: string } | null {
+type RawDateInput = EventDate | string | null | undefined;
+
+function normaliseDateValue(value: RawDateInput): { dateStr: string; timeStr: string } | null {
     if (!value) return null;
     if (typeof value === 'object' && value.date) {
-        return { dateStr: value.date as string, timeStr: (value.time as string) ?? '' };
+        return { dateStr: value.date, timeStr: value.time ?? '' };
     }
     if (typeof value === 'string') {
         const d = new Date(value);
@@ -40,7 +57,7 @@ function normaliseDateValue(value: any): { dateStr: string; timeStr: string } | 
  * Scenario B – Multi-day: "MAY 28 (4:00 PM) → MAY 29 (1:00 AM)"
  * Fallback (start only):  "MAY 23, 2026 · 8:00 AM"
  */
-function formatEventDateMeta(start_date: any, end_date: any): string | null {
+function formatEventDateMeta(start_date: RawDateInput, end_date: RawDateInput): string | null {
     const start = normaliseDateValue(start_date);
     if (!start) return null;
 
@@ -75,7 +92,7 @@ function formatEventDateMeta(start_date: any, end_date: any): string | null {
 
 
 // ─── Main Page Component ──────────────────────────────────────────────────────
-function toInputDate(value: any): string {
+function toInputDate(value: RawDateInput): string {
     if (!value) return '';
     const rawDate = typeof value === 'object' && value.date ? String(value.date) : String(value);
     if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
@@ -89,7 +106,7 @@ function toInputDate(value: any): string {
     return `${yyyy}-${mm}-${dd}`;
 }
 
-function toInputTime(value: any): string {
+function toInputTime(value: RawDateInput): string {
     if (!value) return '';
     if (typeof value === 'object' && value.time) {
         const match = String(value.time).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
@@ -112,12 +129,16 @@ function toInputTime(value: any): string {
     return '';
 }
 
-function formatRecurrenceBadge(event: any): string | null {
+function formatRecurrenceBadge(event: ChurchEvent): string | null {
     const rec = event?.recurrence;
     if (!rec || !rec.frequency) return null;
     const startObj = event?.start_date;
+    const interval = rec.interval ?? 1;
     if (rec.frequency === 'weekly') {
         const dayLabel = startObj?.day || '';
+        if (interval > 1) {
+            return dayLabel ? `Every ${interval} wks · ${dayLabel}` : `Every ${interval} wks`;
+        }
         return dayLabel ? `Every ${dayLabel}` : 'Weekly';
     }
     if (rec.frequency === 'monthly') {
@@ -127,11 +148,133 @@ function formatRecurrenceBadge(event: any): string | null {
             const suffixes = ['th', 'st', 'nd', 'rd'];
             const v = dayNum % 100;
             const ord = `${dayNum}${suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]}`;
-            return `Every ${ord}`;
+            return interval > 1 ? `Every ${interval} mos · ${ord}` : `Every ${ord}`;
         }
-        return 'Monthly';
+        return interval > 1 ? `Every ${interval} mos` : 'Monthly';
     }
     return null;
+}
+
+function toReadableDateLabel(rawDateStr: string, includeYear: boolean = true): string {
+    const trimmed = rawDateStr.trim();
+    const match = trimmed.match(/^([A-Za-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
+    if (match) {
+        const month = match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
+        const day = match[2];
+        const year = match[3];
+        return includeYear && year ? `${month} ${day}, ${year}` : `${month} ${day}`;
+    }
+    return trimmed;
+}
+
+function getEventCardSchedule(event: ChurchEvent): {
+    timeText: string | null;
+    timeTooltip: string;
+    dateText: string | null;
+    dateTooltip: string;
+} {
+    const displayStart = event.next_occurrence?.start_date ?? event.start_date;
+    const displayEnd = event.next_occurrence?.end_date ?? event.end_date;
+
+    const start = normaliseDateValue(displayStart);
+    const end = normaliseDateValue(displayEnd);
+
+    if (!start) {
+        return {
+            timeText: null,
+            timeTooltip: '',
+            dateText: null,
+            dateTooltip: '',
+        };
+    }
+
+    const sameDay = !end || start.dateStr === end.dateStr;
+    const timeText = start.timeStr || null;
+    const timeTooltip = start.timeStr && end?.timeStr && sameDay && start.timeStr !== end.timeStr
+        ? `${start.timeStr} – ${end.timeStr}`
+        : (start.timeStr || '');
+
+    const dateText = sameDay
+        ? toReadableDateLabel(start.dateStr, true)
+        : `${toReadableDateLabel(start.dateStr, false)} – ${toReadableDateLabel(end.dateStr, false)}`;
+
+    const fullDateMeta = formatEventDateMeta(displayStart, displayEnd) ?? dateText;
+
+    return {
+        timeText,
+        timeTooltip,
+        dateText: dateText || null,
+        dateTooltip: fullDateMeta,
+    };
+}
+
+function formatPublishDate(iso?: string): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return `Published ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+
+function resolveMediaUrl(rawUrl?: string | null): string {
+    const trimmed = (rawUrl ?? '').trim();
+    if (!trimmed) return '';
+    if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) {
+        return trimmed;
+    }
+    const cleanBase = API_BASE.replace(/\/+$/, '');
+    const cleanPath = trimmed.replace(/^\/+/, '');
+    return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
+}
+
+function resolveContentImageUrl(item?: (ChurchEvent | Announcement) | null): string {
+    if (!item) return '';
+
+    if (Array.isArray(item.media) && item.media.length > 0) {
+        const sortedMedia = [...item.media]
+            .filter((m: ContentMedia) => Boolean(m?.file_url?.trim()) && (!m.media_type || m.media_type === 'image'))
+            .sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+        const chosen = sortedMedia[0] ?? item.media.find(m => Boolean(m?.file_url?.trim()));
+        if (chosen?.file_url) {
+            return resolveMediaUrl(chosen.file_url);
+        }
+    }
+
+    const record = item as unknown as Record<string, unknown>;
+    for (const key of ['image_url', 'imageUrl', 'thumbnail_url', 'thumbnailUrl', 'file_url']) {
+        const candidate = record[key];
+        if (typeof candidate === 'string' && candidate.trim()) {
+            return resolveMediaUrl(candidate);
+        }
+    }
+
+    return '';
+}
+
+function getEventStatusMeta(status?: string): {
+    label: string;
+    upperBadgeClass: string;
+} | null {
+    const normalised = (status ?? '').trim().toLowerCase();
+    if (!normalised) return null;
+
+    if (normalised === 'active') {
+        return {
+            label: 'Active',
+            upperBadgeClass: 'bg-emerald-50/95 text-emerald-700 border border-emerald-200/80',
+        };
+    }
+    if (normalised === 'completed') {
+        return {
+            label: 'Completed',
+            upperBadgeClass: 'bg-slate-100/95 text-slate-600 border border-slate-200/90',
+        };
+    }
+    return {
+        label: normalised.charAt(0).toUpperCase() + normalised.slice(1),
+        upperBadgeClass: 'bg-slate-100/95 text-slate-600 border border-slate-200/90',
+    };
 }
 
 export default function AdminEvents() {
@@ -144,7 +287,7 @@ export default function AdminEvents() {
         ? (vm.editTarget ? 'Edit Announcement' : 'New Announcement')
         : (vm.editTarget ? 'Edit Event' : 'New Event');
 
-    const modalInitial = vm.editTarget ? {
+    const modalInitial = useMemo(() => (vm.editTarget ? {
         title: vm.editTarget.title,
         description: vm.editTarget.description ?? '',
         location: 'location' in vm.editTarget ? vm.editTarget.location ?? '' : '',
@@ -163,7 +306,12 @@ export default function AdminEvents() {
         recurrence_until: ('recurrence' in vm.editTarget && vm.editTarget.recurrence?.until)
             ? toInputDate(vm.editTarget.recurrence.until)
             : '',
-    } : undefined;
+    } : undefined), [vm.editTarget]);
+
+    const modalExistingImageUrl = useMemo(
+        () => resolveContentImageUrl(vm.editTarget) || null,
+        [vm.editTarget]
+    );
 
     return (
         <div className="flex min-h-screen bg-soft-linen">
@@ -262,51 +410,64 @@ export default function AdminEvents() {
                         </div>
                     </div>
 
-                    {/* ── Search ─────────────────────────────────────── */}
-                    <div className="space-y-3">
-                        <div className="relative">
-                            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 0 5 11a6 6 0 0 0 12 0z" />
-                            </svg>
+                    {/* ── Search + Status Filter Row ─────────────────── */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div className="relative flex-1 min-w-0">
+                            <Search
+                                className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+                                strokeWidth={2}
+                            />
                             <input
                                 value={vm.search}
                                 onChange={e => vm.setSearch(e.target.value)}
                                 placeholder={isEvent
-                                    ? 'Search by title, location or category…'
-                                    : 'Search by title, category or description…'}
-                                className="w-full bg-white border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-midnight-teal/30 shadow-sm"
+                                    ? 'Search events by title, location, or description…'
+                                    : 'Search by title, category, or description…'}
+                                className="w-full bg-white border border-slate-200/90 rounded-full pl-11 pr-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-midnight-teal/20 focus:border-midnight-teal/40 shadow-sm transition-all"
                             />
                         </div>
 
-                        {/* ── Quick-Filter Chips ──────────────────────── */}
-                        <div className="flex flex-wrap items-center gap-2">
+                        {/* Status filter pills */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {[
                                 { value: 'all', label: 'All' },
                                 { value: 'active', label: 'Active' },
                                 { value: 'completed', label: isEvent ? 'Completed' : 'Archived' },
-                            ].map(chip => (
-                                <button
-                                    key={chip.value}
-                                    onClick={() => vm.setStatusFilter(chip.value as StatusFilter)}
-                                    className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide border transition-all duration-200
-                                        ${vm.statusFilter === chip.value
-                                            ? 'bg-midnight-teal text-soft-linen border-midnight-teal shadow-sm'
-                                            : 'bg-white text-gray-400 border-gray-200 hover:border-midnight-teal/40 hover:text-midnight-teal'
-                                        }`}
-                                >
-                                    {chip.label}
-                                </button>
-                            ))}
+                            ].map(chip => {
+                                const isSelected = vm.statusFilter === chip.value;
+                                return (
+                                    <button
+                                        key={chip.value}
+                                        type="button"
+                                        onClick={() => vm.setStatusFilter(chip.value as StatusFilter)}
+                                        className={`px-4 py-2 rounded-full text-xs font-semibold border transition-all duration-200
+                                            ${isSelected
+                                                ? 'bg-midnight-teal text-white border-midnight-teal shadow-sm'
+                                                : 'bg-white text-slate-600 border-slate-200/90 shadow-sm hover:border-midnight-teal/40 hover:text-midnight-teal'
+                                            }`}
+                                    >
+                                        {chip.label}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
                     {/* ── Content List ───────────────────────────────── */}
                     {vm.isLoading ? (
-                        <div className="flex flex-col gap-3">
-                            {[...Array(3)].map((_, i) => (
-                                <div key={i} className="bg-white rounded-2xl h-24 animate-pulse border border-gray-100" />
-                            ))}
-                        </div>
+                        isEvent ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {[...Array(9)].map((_, i) => (
+                                    <EventCardSkeleton key={i} />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-3">
+                                {[...Array(3)].map((_, i) => (
+                                    <div key={i} className="bg-white rounded-2xl h-24 animate-pulse border border-gray-100" />
+                                ))}
+                            </div>
+                        )
 
                     ) : vm.error ? (
                         <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
@@ -317,34 +478,19 @@ export default function AdminEvents() {
                         </div>
 
                     ) : isEvent ? (
-                        /* ── Events ── */
+                        /* ── Events (3×3 Card Grid) ── */
                         vm.filteredEvents.length === 0 ? (
                             <EmptyState label="event" />
                         ) : (
-                            <div className="flex flex-col gap-3">
-                                {vm.filteredEvents.map(event => {
-                                    const thumb = event.media?.length > 0 ? event.media[0].file_url : FALLBACK_IMAGE;
-                                    const displayStart = event.next_occurrence?.start_date ?? event.start_date;
-                                    const displayEnd = event.next_occurrence?.end_date ?? event.end_date;
-                                    const dateMeta = formatEventDateMeta(displayStart, displayEnd);
-                                    const recurrenceBadge = formatRecurrenceBadge(event);
-                                    return (
-                                        <ContentCard
-                                            key={event.id}
-                                            thumb={thumb}
-                                            title={event.title}
-                                            category={event.category_content}
-                                            recurrenceBadge={recurrenceBadge}
-                                            googleFormUrl={event.google_form_url ?? null}
-                                            dateMeta={dateMeta}
-                                            meta={[event.location ?? null].filter(Boolean) as string[]}
-                                            imageCount={event.media?.length ?? 0}
-                                            description={event.description}
-                                            onEdit={() => vm.openEditModal(event)}
-                                            onDelete={() => vm.openDeleteModal(event)}
-                                        />
-                                    );
-                                })}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {vm.filteredEvents.map(event => (
+                                    <EventGridCard
+                                        key={event.id}
+                                        event={event}
+                                        onEdit={() => vm.openEditModal(event)}
+                                        onDelete={() => vm.openDeleteModal(event)}
+                                    />
+                                ))}
                             </div>
                         )
 
@@ -355,11 +501,11 @@ export default function AdminEvents() {
                         ) : (
                             <div className="flex flex-col gap-3">
                                 {vm.filteredAnnouncements.map(note => {
-                                    const thumb = note.media?.length > 0 ? note.media[0].file_url : FALLBACK_IMAGE;
+                                    const thumb = resolveContentImageUrl(note) || ANNOUNCEMENT_FALLBACK_IMAGE;
                                     const dateMeta = normaliseDateValue(note.start_date)
                                         ? `${normaliseDateValue(note.start_date)!.dateStr}${normaliseDateValue(note.start_date)!.timeStr ? ' · ' + normaliseDateValue(note.start_date)!.timeStr : ''}`
                                         : null;
-                                    const isArchived = (note as any).status === 'archived';
+                                    const isArchived = note.status === 'archived';
                                     return (
                                         <ContentCard
                                             key={note.id}
@@ -367,7 +513,7 @@ export default function AdminEvents() {
                                             title={note.title}
                                             category={note.category_content}
                                             dateMeta={dateMeta}
-                                            meta={[(note as any).status ? `Status: ${(note as any).status}` : null].filter(Boolean) as string[]}
+                                            meta={[note.status ? `Status: ${note.status}` : null].filter(Boolean) as string[]}
                                             imageCount={note.media?.length ?? 0}
                                             description={note.description}
                                             onEdit={isArchived ? undefined : () => vm.openEditModal(note)}
@@ -384,31 +530,35 @@ export default function AdminEvents() {
                         (isEvent && (vm.filteredEvents.length > 0 || vm.page > 1)) ||
                         (!isEvent && (vm.filteredAnnouncements.length > 0 || vm.page > 1))
                     ) && (
-                            <div className="flex items-center justify-between bg-white border border-gray-100 p-4 rounded-2xl shadow-sm mt-6">
+                            <nav aria-label="Pagination" className="flex items-center justify-center gap-2.5 pt-4 pb-2">
                                 <button
+                                    type="button"
                                     onClick={vm.prevPage}
                                     disabled={vm.page === 1}
-                                    className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${vm.page === 1
-                                            ? 'text-gray-300 cursor-not-allowed bg-gray-50'
-                                            : 'text-midnight-teal bg-soft-linen hover:bg-midnight-teal hover:text-soft-linen'
+                                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${vm.page === 1
+                                            ? 'bg-white/60 text-slate-400 border-slate-200/70 opacity-60 cursor-not-allowed'
+                                            : 'bg-white text-midnight-teal border-slate-200/90 shadow-sm hover:border-midnight-teal hover:bg-midnight-teal hover:text-white'
                                         }`}
                                 >
+                                    <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
                                     Previous
                                 </button>
-                                <span className="text-sm font-bold text-gray-500">
+                                <span className="px-3 py-1.5 text-xs font-semibold text-slate-600 select-none">
                                     Page {vm.page}
                                 </span>
                                 <button
+                                    type="button"
                                     onClick={vm.nextPage}
                                     disabled={!vm.hasMore}
-                                    className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${!vm.hasMore
-                                            ? 'text-gray-300 cursor-not-allowed bg-gray-50'
-                                            : 'text-midnight-teal bg-soft-linen hover:bg-midnight-teal hover:text-soft-linen'
+                                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${!vm.hasMore
+                                            ? 'bg-white/60 text-slate-400 border-slate-200/70 opacity-60 cursor-not-allowed'
+                                            : 'bg-white text-midnight-teal border-slate-200/90 shadow-sm hover:border-midnight-teal hover:bg-midnight-teal hover:text-white'
                                         }`}
                                 >
                                     Next
+                                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
                                 </button>
-                            </div>
+                            </nav>
                         )}
                 </main>
             </div>
@@ -426,6 +576,7 @@ export default function AdminEvents() {
                 title={modalTitle}
                 isAnnouncement={vm.activeTab === 'announcement'}
                 initial={modalInitial}
+                existingImageUrl={modalExistingImageUrl}
                 onClose={vm.closeModal}
                 onSave={vm.handleSave}
             />
@@ -444,15 +595,231 @@ export default function AdminEvents() {
 
 function EmptyState({ label }: { label: string }) {
     return (
-        <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 shadow-sm">
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80 shadow-sm">
             <div className="w-14 h-14 rounded-full bg-soft-linen flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7 text-midnight-teal/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
             </div>
-            <p className="font-serif text-lg text-midnight-teal">No {label}s found</p>
-            <p className="text-sm text-gray-400 mt-1">Try a different search or filter, or add a new {label}.</p>
+            <p className="font-serif text-2xl text-midnight-teal">No {label}s found</p>
+            <p className="text-sm text-slate-500 mt-1">Try a different search or filter, or add a new {label}.</p>
         </div>
+    );
+}
+
+// ─── Event Grid Card & Skeleton ───────────────────────────────────────────────
+
+function EventCardSkeleton() {
+    return (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col h-full animate-pulse">
+            <div className="relative aspect-[4/3] w-full bg-[#FAFAFA] border-b border-slate-100">
+                <div className="absolute top-3.5 left-3.5 h-5 w-16 rounded-full bg-slate-200/70" />
+                <div className="absolute top-3.5 right-3.5 h-8 w-8 rounded-full bg-white shadow-sm border border-slate-100" />
+            </div>
+            <div className="p-5 flex-1 flex flex-col">
+                <div className="h-6 w-3/4 rounded-md bg-slate-200/80" />
+                <div className="mt-3.5 flex flex-wrap items-center gap-4">
+                    <div className="h-3.5 w-16 rounded bg-slate-200/70" />
+                    <div className="h-3.5 w-24 rounded bg-slate-200/70" />
+                    <div className="h-3.5 w-20 rounded bg-slate-200/70" />
+                </div>
+                <div className="mt-3.5 space-y-2 pb-4">
+                    <div className="h-3 w-full rounded bg-slate-200/60" />
+                    <div className="h-3 w-4/5 rounded bg-slate-200/60" />
+                </div>
+                <div className="mt-auto pt-3.5 border-t border-slate-100 flex items-center">
+                    <div className="h-3.5 w-28 rounded bg-slate-200/60" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+interface EventGridCardProps {
+    event: ChurchEvent;
+    onEdit: () => void;
+    onDelete: () => void;
+}
+
+function EventGridCard({ event, onEdit, onDelete }: EventGridCardProps) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    const imageUrl = resolveContentImageUrl(event);
+    const hasImage = Boolean(imageUrl) && failedImageUrl !== imageUrl;
+
+    useEffect(() => {
+        if (!menuOpen) return;
+        const handleOutsideClick = (e: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+                setMenuOpen(false);
+            }
+        };
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setMenuOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutsideClick);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, [menuOpen]);
+
+    const recurrenceBadge = formatRecurrenceBadge(event);
+    const schedule = getEventCardSchedule(event);
+    const publishDateLabel = formatPublishDate(event.created_at);
+    const statusMeta = getEventStatusMeta(event.status);
+    const locationLabel = event.location?.trim() || null;
+    const descriptionText = event.description?.trim() || null;
+    const hasInfoItems = Boolean(schedule.timeText || schedule.dateText || locationLabel);
+
+    return (
+        <article
+            className={`bg-white rounded-2xl border border-slate-200/85 shadow-sm hover:shadow-md hover:border-slate-300/80 hover:-translate-y-0.5 transition-all duration-200 ease-out flex flex-col h-full group relative ${menuOpen ? 'z-20' : 'z-0'}`}
+        >
+            {/* ── 1. Image Area (4:3, object-contain on #FAFAFA, thin bottom divider) ── */}
+            <div className="relative aspect-[4/3] w-full shrink-0 border-b border-slate-100">
+                <div className="w-full h-full rounded-t-2xl overflow-hidden bg-[#FAFAFA] flex items-center justify-center">
+                    {hasImage ? (
+                        <img
+                            src={imageUrl}
+                            alt={event.title}
+                            onError={() => setFailedImageUrl(imageUrl)}
+                            className="w-full h-full object-contain"
+                        />
+                    ) : (
+                        <div className="w-full h-full bg-[#FAFAFA] flex flex-col items-center justify-center gap-2 text-slate-400 select-none">
+                            <div className="w-11 h-11 rounded-full bg-white border border-slate-200/70 flex items-center justify-center shadow-sm">
+                                <ImageIcon className="w-5 h-5 text-slate-300" strokeWidth={1.75} />
+                            </div>
+                            <span className="text-xs font-medium text-slate-400">
+                                No event image
+                            </span>
+                        </div>
+                    )}
+                </div>
+
+                {/* Top-left: Uppercase Status pill on soft light background */}
+                {statusMeta && (
+                    <span
+                        className={`absolute top-3.5 left-3.5 z-10 inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-sm ${statusMeta.upperBadgeClass}`}
+                    >
+                        {statusMeta.label}
+                    </span>
+                )}
+
+                {/* Top-right: Three-dot Action button as small white circle with light shadow */}
+                <div ref={menuRef} className="absolute top-3.5 right-3.5 z-20">
+                    <button
+                        type="button"
+                        onClick={() => setMenuOpen(prev => !prev)}
+                        aria-label={`Actions for ${event.title}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuOpen}
+                        className="w-8 h-8 rounded-full bg-white text-slate-600 border border-slate-200/80 shadow-sm hover:bg-slate-50 hover:text-midnight-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-harvest-orange flex items-center justify-center transition-colors"
+                    >
+                        <MoreVertical className="w-4 h-4" strokeWidth={2} />
+                    </button>
+
+                    {menuOpen && (
+                        <div
+                            role="menu"
+                            aria-label={`${event.title} actions`}
+                            className="absolute right-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200/80 py-1.5 z-30"
+                        >
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                    setMenuOpen(false);
+                                    onEdit();
+                                }}
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-midnight-teal flex items-center gap-2.5 transition-colors"
+                            >
+                                <Pencil className="w-3.5 h-3.5 text-teal-600" strokeWidth={2} />
+                                Edit
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                    setMenuOpen(false);
+                                    onDelete();
+                                }}
+                                className="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition-colors"
+                            >
+                                <Trash2 className="w-3.5 h-3.5 text-red-500" strokeWidth={2} />
+                                Delete
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* ── 2. Text Section ───────────────────────────────────────── */}
+            <div className="p-5 flex-1 flex flex-col">
+                <div className="pb-4">
+                    {/* a. Title (left, truncated) + Recurrence chip (right, single line) */}
+                    <div className="flex items-center justify-between gap-2.5 min-w-0">
+                        <h3
+                            title={event.title}
+                            className="font-sans text-[19px] font-bold text-slate-900 tracking-tight leading-snug truncate min-w-0 flex-1"
+                        >
+                            {event.title}
+                        </h3>
+                        {recurrenceBadge && (
+                            <span
+                                title={`Recurring: ${recurrenceBadge}`}
+                                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50/80 text-deep-teal border border-deep-teal/15 text-[11px] font-semibold"
+                            >
+                                <Repeat className="w-3 h-3 shrink-0 text-teal-600" strokeWidth={2} />
+                                {recurrenceBadge}
+                            </span>
+                        )}
+                    </div>
+
+                    {/* c. Info row: Time, Date, Location (only available fields, small teal/green icons, generous spacing) */}
+                    {hasInfoItems && (
+                        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 font-medium">
+                            {schedule.timeText && (
+                                <span title={schedule.timeTooltip} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <Clock className="w-3.5 h-3.5 shrink-0 text-teal-600" strokeWidth={2} />
+                                    {schedule.timeText}
+                                </span>
+                            )}
+                            {schedule.dateText && (
+                                <span title={schedule.dateTooltip} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <Calendar className="w-3.5 h-3.5 shrink-0 text-teal-600" strokeWidth={2} />
+                                    {schedule.dateText}
+                                </span>
+                            )}
+                            {locationLabel && (
+                                <span title={locationLabel} className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+                                    <MapPin className="w-3.5 h-3.5 shrink-0 text-teal-600" strokeWidth={2} />
+                                    <span className="truncate max-w-[180px]">{locationLabel}</span>
+                                </span>
+                            )}
+                        </div>
+                    )}
+
+                    {/* d. Description: muted, max 2 lines with ellipsis */}
+                    {descriptionText && (
+                        <p className="mt-3 text-[13px] leading-relaxed text-slate-500 line-clamp-2">
+                            {descriptionText}
+                        </p>
+                    )}
+                </div>
+
+                {/* ── 3. Footer (pinned to bottom, thin divider above, Published date only) ── */}
+                <div className="mt-auto pt-3.5 border-t border-slate-100 flex items-center">
+                    <span className="text-xs font-medium text-slate-400 truncate">
+                        {publishDateLabel ?? ''}
+                    </span>
+                </div>
+            </div>
+        </article>
     );
 }
 
