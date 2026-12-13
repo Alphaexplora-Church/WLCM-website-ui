@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import Navigation from '../components/Navigation';
+import Footer from '../components/Footer';
 import PlanVisitModal from '../components/PlanVisitModal';
 
 // --- MODULAR FEATURES ---
@@ -12,15 +13,15 @@ const Engage = () => {
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   return (
-    <div className="bg-midnight-teal min-h-screen selection:bg-soft-linen selection:text-midnight-teal relative overflow-x-hidden">
+    <div className="bg-midnight-teal min-h-screen flex flex-col selection:bg-soft-linen selection:text-midnight-teal relative overflow-x-hidden">
       <Navigation lightMode={false} />
 
 
       {/* --- NEW HERE? / FIRST TIME GUEST SECTION --- */}
 
-      <div id="contact" className="relative pt-4 md:pt-0">
+      <main id="contact" className="flex-1 relative z-10 pt-4 md:pt-0">
         <Contact />
-      </div>
+      </main>
 
 
       {/* --- WATERMARK --- */}
@@ -35,6 +36,8 @@ const Engage = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
       />
+
+      <Footer />
     </div>
   );
 };

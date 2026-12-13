@@ -7,6 +7,7 @@ import WhatToExpect from '../features/Home/WhatToExpect';
 import WelcomeExperienceFlow from '../features/Home/WelcomeExperienceFlow';
 // import PlanVisitForm from '../features/Home/PlanVisitForm';
 import FooterCTA from '../features/Home/FooterCTA';
+import Footer from '../components/Footer';
 
 const Home = () => {
   return (
@@ -41,6 +42,8 @@ const Home = () => {
         {/* Footer CTA */}
         <FooterCTA />
       </main>
+
+      <Footer />
     </div>
   );
 };

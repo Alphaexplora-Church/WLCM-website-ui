@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 
 // --- IMPORTS ---
 import Navigation from '../components/Navigation';
+import Footer from '../components/Footer';
 import ServiceSchedule from '../features/Experience/ServiceSchedule';
 import Events from '../features/Experience/events/Events';
 import Ministries from '../features/Experience/Ministries';
@@ -32,7 +33,7 @@ const Experience = () => {
     <div className="bg-[#002E38] selection:bg-[#E6EDEF] selection:text-[#002E38] relative">
 
       <Navigation lightMode={false} />
-      <main className="pb-20 lg:pb-0">
+      <main>
         {/* HERO */}
         <section className="relative h-screen flex flex-col items-center justify-center">
           {/* Backgrounds */}
@@ -79,10 +80,7 @@ const Experience = () => {
         </div>
       </main>
 
-      {/* FOOTER OPTIONAL: 
-        If you want the page to stop EXACTLY after the gallery, 
-        make sure no hidden paddings exist here. 
-      */}
+      <Footer />
     </div>
   );
 };

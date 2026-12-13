@@ -11,7 +11,6 @@ import Engage from './pages/Engage';
 import Sermons from "./features/Engage/Sermons"; 
 import Watch from './pages/Watch';
 import PrayerWall from './features/Engage/PrayerWall';
-import Contact from './features/Engage/Contact/index';
 import FindFreedom from './features/Engage/FindFreedom';
 import DiscoverPurpose from './features/Engage/DiscoverPurpose';
 import Login from './pages/Login';
@@ -37,7 +36,7 @@ export default function App() {
         <Route path="/engage" element={<Engage />} />
         <Route path="/sermons" element={<Sermons />} />
         <Route path="/give" element={<Give />} />
-        <Route path="/contact" element={<Contact />} />
+        <Route path="/contact" element={<Engage />} />
         <Route path="/find-freedom" element={<FindFreedom />} />
         <Route path="/discover-purpose" element={<DiscoverPurpose />} />
         <Route path="/churches" element={<AboutUs />} />
