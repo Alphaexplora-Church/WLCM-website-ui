@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navigation from '../components/Navigation';
+import Footer from '../components/Footer';
 import WatchPlayerSection from '../features/Watch/WatchPlayerSection';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -97,10 +98,10 @@ const Watch = () => {
     }, []);
 
     return (
-        <div className="bg-midnight-teal min-h-screen text-soft-linen selection:bg-harvest-orange selection:text-midnight-teal">
+        <div className="bg-midnight-teal min-h-screen flex flex-col text-soft-linen selection:bg-harvest-orange selection:text-midnight-teal">
             <Navigation lightMode={false} />
 
-            <section className="pt-36 md:pt-44 pb-24 md:pb-36 px-4 md:px-6">
+            <section className="flex-1 pt-36 md:pt-44 pb-24 md:pb-36 px-4 md:px-6">
                 <div className="max-w-5xl mx-auto">
 
                     {/* ── TITLE ──────────────────────────────────────────────── */}
@@ -247,6 +248,8 @@ const Watch = () => {
 
                 </div>
             </section>
+
+            <Footer />
         </div>
     );
 };

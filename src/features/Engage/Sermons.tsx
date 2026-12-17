@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navigation from '../../components/Navigation';
+import Footer from '../../components/Footer';
 import { useSermonsViewModel } from './journeys/useSermonsViewModel';
 import type { SermonsTab } from './journeys/useSermonsViewModel';
 import { episodeCount, formatDate, journeyLabel, partLength, partThumbnail, toMediaEmbed } from './journeys/journeys.media';
@@ -485,6 +486,8 @@ export default function Sermons() {
           </AnimatePresence>
         </div>
       </section>
+
+      <Footer />
 
       <AnimatePresence>
         {vm.seriesTarget && (

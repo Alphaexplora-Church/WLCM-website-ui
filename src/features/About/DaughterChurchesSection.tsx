@@ -635,21 +635,31 @@ export default function DaughterChurchesSection() {
           </motion.h2>
         </div>
 
-        {/* Region Tabs */}
-        <div className="flex gap-2 mb-10 p-1 bg-soft-linen/5 rounded-full w-fit">
-          {regions.map((r) => (
-            <button
-              key={r}
-              onClick={() => handleRegionChange(r)}
-              className={`px-5 md:px-7 py-2.5 rounded-full font-sans text-[10px] uppercase tracking-[0.2em] font-bold transition-all duration-300 ${
-                activeRegion === r
-                  ? 'bg-harvest-orange text-midnight-teal shadow-md'
-                  : 'text-soft-linen/50 hover:text-soft-linen'
-              }`}
-            >
-              {r}
-            </button>
-          ))}
+        {/* Region Tabs + Nested Schedule Link */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-10">
+          <div className="flex gap-2 p-1 bg-soft-linen/5 rounded-full w-fit">
+            {regions.map((r) => (
+              <button
+                key={r}
+                onClick={() => handleRegionChange(r)}
+                className={`px-5 md:px-7 py-2.5 rounded-full font-sans text-[10px] uppercase tracking-[0.2em] font-bold transition-all duration-300 ${
+                  activeRegion === r
+                    ? 'bg-harvest-orange text-midnight-teal shadow-md'
+                    : 'text-soft-linen/50 hover:text-soft-linen'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
+          <a
+            href="#schedule"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-soft-linen/20 text-soft-linen/75 hover:border-harvest-orange hover:text-harvest-orange font-sans text-[10px] uppercase tracking-[0.2em] font-bold transition-all duration-300"
+          >
+            <span>Service Schedule</span>
+            <span aria-hidden="true">↓</span>
+          </a>
         </div>
 
         {/* Church Grid */}

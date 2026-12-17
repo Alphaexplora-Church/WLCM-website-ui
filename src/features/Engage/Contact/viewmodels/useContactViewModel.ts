@@ -24,7 +24,7 @@ export const useContactViewModel = (): ContactViewModelState => {
     setError(null);
     try {
       const payload = {
-        name: form.name,
+        name: `${form.firstName} ${form.lastName}`.trim(),
         email: form.email,
         message: form.message,
       };

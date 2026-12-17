@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
+import Footer from '../components/Footer';
 import PlanVisitModal from '../components/PlanVisitModal';
 import Donations from '../features/Engage/Donations';
 
@@ -9,12 +10,12 @@ const Give = () => {
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   return (
-    <div className="bg-midnight-teal min-h-screen selection:bg-soft-linen selection:text-midnight-teal relative overflow-x-hidden">
+    <div className="bg-midnight-teal min-h-screen flex flex-col selection:bg-soft-linen selection:text-midnight-teal relative overflow-x-hidden">
       <Navigation lightMode={false} />
 
-      <div id="give" className="relative pt-4 md:pt-0">
+      <main id="give" className="flex-1 relative z-10 pt-4 md:pt-0">
         <Donations />
-      </div>
+      </main>
 
       {/* --- WATERMARK --- */}
       <div className="fixed bottom-[5%] right-[5%] z-0 pointer-events-none select-none opacity-[0.02]">
@@ -27,6 +28,8 @@ const Give = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
       />
+
+      <Footer />
     </div>
   );
 };

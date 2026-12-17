@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import Navigation from '../../../components/Navigation';
+import Footer from '../../../components/Footer';
 import { useDiscoverPurposeViewModel } from './viewmodels/useDiscoverPurposeViewModel';
 import DiscoverPurposeCard from './views/DiscoverPurposeCard';
 
@@ -25,10 +26,10 @@ const DiscoverPurpose = () => {
   };
 
   return (
-    <div className="bg-midnight-teal selection:bg-harvest-orange selection:text-soft-linen relative min-h-screen">
+    <div className="bg-midnight-teal selection:bg-harvest-orange selection:text-soft-linen relative min-h-screen flex flex-col">
       <Navigation lightMode={false} />
 
-      <main>
+      <main className="flex-1">
         {/* ── Hero Header ──────────────────────────────────────── */}
         <section className="pt-36 pb-20 md:pt-48 md:pb-28 bg-midnight-teal">
           <div className="max-w-6xl mx-auto px-6 md:px-12">
@@ -356,6 +357,8 @@ const DiscoverPurpose = () => {
           </motion.div>
         </section>
       </main>
+
+      <Footer />
     </div>
   );
 };

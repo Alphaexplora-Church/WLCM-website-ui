@@ -18,7 +18,7 @@ const navItems = [
       { label: 'Leadership', path: '/about#leaders', desc: 'National team & pastors' },
       // { label: 'Our Beliefs', path: '/about#beliefs', desc: 'What we stand for' },
       { label: 'Churches', path: '/about#churches', desc: '21 churches across the Philippines' },
-      { label: 'Contact Us', path: '/about#contact', desc: 'Reach out to us' },
+      { label: 'Schedule', path: '/about#schedule', desc: 'Sunday service times & venue' },
     ],
   },
   {
@@ -58,30 +58,46 @@ function isActivePath(path: string, pathname: string): boolean {
 // ── Dropdown panel ────────────────────────────────────────────────────────
 interface DropdownItem { label: string; path: string; desc: string; }
 function Dropdown({ items, onClose }: { items: DropdownItem[]; onClose: () => void }) {
+  const location = useLocation();
+  const isItemActive = (path: string) => {
+    if (path.includes('#')) {
+      const [p, h] = path.split('#');
+      return location.pathname === p && location.hash === `#${h}`;
+    }
+    return location.pathname === path;
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 6, scale: 0.97 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
-      className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-56 bg-midnight-teal/95 backdrop-blur-xl border border-soft-linen/10 rounded-2xl shadow-2xl overflow-hidden z-50"
+      className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-64 bg-midnight-teal border border-soft-linen/10 rounded-2xl shadow-2xl shadow-black/40 overflow-hidden z-[70]"
     >
-      <div className="py-2">
-        {items.map((item, i) => (
-          <Link
-            key={i}
-            to={item.path}
-            onClick={onClose}
-            className="flex flex-col px-4 py-3 hover:bg-soft-linen/5 transition-colors group"
-          >
-            <span className="font-sans text-[11px] text-soft-linen font-bold group-hover:text-harvest-orange transition-colors">
-              {item.label}
-            </span>
-            <span className="font-sans text-[10px] text-soft-linen/35 mt-0.5 leading-snug">
-              {item.desc}
-            </span>
-          </Link>
-        ))}
+      <div className="py-3 pb-5">
+        {items.map((item, i) => {
+          const active = isItemActive(item.path);
+          return (
+            <Link
+              key={i}
+              to={item.path}
+              onClick={onClose}
+              className={`flex flex-col py-3 hover:bg-soft-linen/5 transition-colors group px-4 ${
+                active ? 'bg-harvest-orange/10' : ''
+              }`}
+            >
+              <span className={`font-sans text-[11px] font-bold transition-colors ${
+                active ? 'text-harvest-orange' : 'text-soft-linen group-hover:text-harvest-orange'
+              }`}>
+                {item.label}
+              </span>
+              <span className="font-sans text-[10px] text-soft-linen/35 mt-0.5 leading-snug">
+                {item.desc}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </motion.div>
   );
@@ -140,9 +156,15 @@ export default function Navigation({ lightMode = false }: NavigationProps) {
           <Link
             to="/"
             onClick={handleLogoClick}
-            className={`font-serif text-base md:text-xl tracking-tighter lowercase ${textBase} hover:opacity-70 transition-opacity shrink-0 cursor-pointer py-2 pr-2`}
+            className="flex items-center shrink-0 cursor-pointer py-1.5 pr-2 hover:opacity-70 transition-opacity"
           >
-            words of life
+            <img
+              src="/logo_transparent.png"
+              alt="Words of Life"
+              className={`h-8 md:h-9 w-auto object-contain transition-all duration-300 ${
+                lightMode ? '[filter:brightness(0)_saturate(100%)_invert(14%)_sepia(38%)_saturate(1400%)_hue-rotate(155deg)_brightness(92%)_contrast(102%)]' : ''
+              }`}
+            />
           </Link>
 
           {/* Desktop nav — dropdowns */}
@@ -258,9 +280,13 @@ export default function Navigation({ lightMode = false }: NavigationProps) {
               <Link
                 to="/"
                 onClick={(e) => { setMenuOpen(false); handleLogoClick(e); }}
-                className="font-serif text-lg md:text-2xl tracking-tighter lowercase text-soft-linen hover:text-harvest-orange transition-colors cursor-pointer"
+                className="flex items-center hover:opacity-75 transition-opacity cursor-pointer"
               >
-                words of life
+                <img
+                  src="/logo_transparent.png"
+                  alt="Words of Life"
+                  className="h-9 md:h-11 w-auto object-contain"
+                />
               </Link>
               <button onClick={() => setMenuOpen(false)} aria-label="Close menu"
                 className="group flex items-center gap-3 cursor-pointer">
@@ -401,7 +427,7 @@ export default function Navigation({ lightMode = false }: NavigationProps) {
             Plan a Visit
           </button>
           <Link
-            to="/experience#schedule"
+            to="/about#schedule"
             className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-full border border-soft-linen/30 bg-midnight-teal/80 backdrop-blur-sm text-soft-linen font-sans text-[9px] uppercase tracking-[0.15em] font-bold active:scale-95 transition-all"
           >
             <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
