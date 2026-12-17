@@ -5,7 +5,6 @@ import { useLocation } from 'react-router-dom';
 // --- IMPORTS ---
 import Navigation from '../components/Navigation';
 import Footer from '../components/Footer';
-import ServiceSchedule from '../features/Experience/ServiceSchedule';
 import Events from '../features/Experience/events/Events';
 import Ministries from '../features/Experience/Ministries';
 import Gallery from '../features/Experience/Gallery';
@@ -59,10 +58,6 @@ const Experience = () => {
         </section>
 
         {/* FEATURE SECTIONS */}
-        <div id="schedule">
-          <ServiceSchedule />
-        </div>
-
         <div id="events">
           <Events />
         </div>

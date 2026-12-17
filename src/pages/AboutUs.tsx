@@ -8,7 +8,8 @@ import Navigation from '../components/Navigation';
 import Footer from '../components/Footer';
 import Manifesto from '../features/About/Manifesto';
 import LeadershipSection from '../features/About/LeadershipSection';
-import DaughterChurchesSection from '../features/About/DaughterChurchesSection'; // <-- NEW
+import DaughterChurchesSection from '../features/About/DaughterChurchesSection';
+import ServiceSchedule from '../features/Experience/ServiceSchedule';
 
 export default function AboutUs() {
   const location = useLocation();
@@ -30,9 +31,15 @@ export default function AboutUs() {
     requestAnimationFrame(raf);
 
     const handleHashScroll = () => {
-      const hash = window.location.hash;
-      if (hash) {
-        const target = document.querySelector(hash);
+      const routeTargetMap: Record<string, string> = {
+        '/beliefs': '#beliefs',
+        '/leaders': '#leaders',
+        '/churches': '#churches',
+        '/schedule': '#schedule',
+      };
+      const selector = window.location.hash || routeTargetMap[location.pathname];
+      if (selector) {
+        const target = document.querySelector(selector);
         if (target) {
           lenis.scrollTo(target as HTMLElement, { offset: -80 });
         }
@@ -44,7 +51,7 @@ export default function AboutUs() {
     return () => {
       lenis.destroy();
     };
-  }, [location.hash]);
+  }, [location.hash, location.pathname]);
 
   return (
     <div className="bg-soft-linen min-h-screen w-full selection:bg-midnight-teal selection:text-soft-linen overflow-x-hidden">
@@ -66,6 +73,9 @@ export default function AboutUs() {
 
         <div id="churches">
           <DaughterChurchesSection />
+          <div id="schedule">
+            <ServiceSchedule />
+          </div>
         </div>
 
         <div id="beliefs" ref={beliefsRef} className="bg-deep-teal">
@@ -73,7 +83,7 @@ export default function AboutUs() {
         </div>
 
         {/* ── FOOTER ───────────────────────────────────────────────── */}
-        <Footer id="contact" />
+        <Footer />
       </main>
 
     </div>

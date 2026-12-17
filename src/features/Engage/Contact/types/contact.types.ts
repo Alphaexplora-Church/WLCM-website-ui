@@ -1,7 +1,8 @@
 // ─── Contact (Discipleship): Types ────────────────────────────────────────────
 
 export interface ContactFormData {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   message: string;
 }

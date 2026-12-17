@@ -40,6 +40,7 @@ export default function App() {
         <Route path="/find-freedom" element={<FindFreedom />} />
         <Route path="/discover-purpose" element={<DiscoverPurpose />} />
         <Route path="/churches" element={<AboutUs />} />
+        <Route path="/schedule" element={<AboutUs />} />
         <Route path="/watch" element={<Watch />} />
         <Route path="/prayer" element={<PrayerWall />} />
         <Route path="/login" element={<Login />} />
